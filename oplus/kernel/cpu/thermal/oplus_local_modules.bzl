@@ -46,11 +46,28 @@ def define_oplus_local_modules():
         }),
     )
 
+    define_oplus_ddk_module(
+        name = "skin_cpu",
+        srcs = native.glob([
+            "**/*.h",
+            "skin_cpu.c",
+        ]),
+        ko_deps = [
+            "//vendor/oplus/kernel/cpu/thermal:horae_shell_temp",
+        ],
+        includes = ["."],
+        copts = select({
+            "//build/kernel/kleaf:kocov_is_true": ["-fprofile-arcs", "-ftest-coverage"],
+            "//conditions:default": [],
+        }),
+    )
+
     ddk_copy_to_dist_dir(
         name = "oplus_horae",
         module_list = [
             "horae_shell_temp",
             "oplus_ipa_thermal",
+            "skin_cpu",
             "thermal_pa_adc",
         ],
     )
