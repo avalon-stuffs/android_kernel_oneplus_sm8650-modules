@@ -17,6 +17,7 @@
 #include <linux/uaccess.h>
 #include <linux/slab.h>
 #include <linux/idr.h>
+#include <linux/ktime.h>
 #include <linux/spinlock.h>
 #include <linux/seq_file.h>
 #include <linux/version.h>
@@ -31,6 +32,7 @@ enum {
 static DEFINE_IDA(shell_temp_ida);
 static DEFINE_SPINLOCK(horae_lock);
 static int shell_temp[SHELL_MAX];
+static ktime_t shell_time[SHELL_MAX];
 
 struct horae_shell_temp {
 	struct thermal_zone_device *tzd;
@@ -170,6 +172,7 @@ static ssize_t proc_shell_write(struct file *filp, const char __user *buf,
 
 	spin_lock_irqsave(&horae_lock, flags);
 	shell_temp[index] = temp;
+	shell_time[index] = ktime_get();
 	spin_unlock_irqrestore(&horae_lock, flags);
 
 	return count;
@@ -206,6 +209,21 @@ int get_current_shell_temp(void)
 	return temp;
 }
 EXPORT_SYMBOL_GPL(get_current_shell_temp);
+
+/* Time since the longest-waiting shell temperature was written, without suspend */
+s64 get_shell_temp_age_ms(void)
+{
+	ktime_t oldest = KTIME_MAX;
+	int index;
+	unsigned long flags;
+
+	spin_lock_irqsave(&horae_lock, flags);
+	for (index = 0; index < SHELL_MAX; index++)
+		oldest = min(oldest, shell_time[index]);
+	spin_unlock_irqrestore(&horae_lock, flags);
+	return ktime_ms_delta(ktime_get(), oldest);
+}
+EXPORT_SYMBOL_GPL(get_shell_temp_age_ms);
 
 static int proc_shell_open(struct inode *inode, struct file *file)
 {
